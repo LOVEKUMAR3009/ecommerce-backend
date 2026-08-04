@@ -1,14 +1,16 @@
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-require("dotenv").config();
+const config = require("../src/config/config")
+const logger = require("../src/logger/logger");
+
 
 const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
+  host: config.database.host,
+  port: config.database.port,
+  database: config.database.database,
+  user: config.database.user,
+  password: config.database.password,
 });
 
 async function runMigrations() {
@@ -40,11 +42,21 @@ async function runMigrations() {
       );
 
       if (rows.length > 0) {
-        console.log(`Skipping ${file}`);
+        logger.info(
+          {
+            migration: file,
+          },
+          "Migration already applied",
+        );
         continue;
       }
-
-      console.log(`Running ${file}`);
+      const start = Date.now();
+      logger.info(
+        {
+          migration: file,
+        },
+        "Applying migration",
+      );
 
       const sql = fs.readFileSync(path.join(migrationDir, file), "utf8");
 
@@ -52,16 +64,27 @@ async function runMigrations() {
 
       await client.query("INSERT INTO migrations(name) VALUES($1)", [file]);
 
-      console.log(`Completed ${file}`);
+      logger.info(
+        {
+          migration: file,
+          duration: `${Date.now() - start}ms`,
+        },
+        "Migration applied successfully",
+      );
     }
 
     await client.query("COMMIT");
-
-    console.log("All migrations completed.");
+    logger.info("All migrations completed successfully");
+    
   } catch (error) {
     await client.query("ROLLBACK");
 
-    console.error(error);
+     logger.error(
+       {
+         err,
+       },
+       "Migration failed",
+     );
   } finally {
     client.release();
 

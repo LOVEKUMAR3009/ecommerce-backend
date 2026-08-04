@@ -33,4 +33,14 @@ module.exports = {
     host: process.env.REDIS_HOST,
     port: process.env.REDIS_PORT,
   },
+
+  logger: {
+    level: process.env.LOG_LEVEL || "info",
+    isProduction: process.env.NODE_ENV !== "production",
+    logRequests: true,
+    directory: "logs",
+    filename: "app.log",
+  },
+
+  enviroment: process.env.NODE_ENV,
 };

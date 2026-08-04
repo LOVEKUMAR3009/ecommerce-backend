@@ -1,6 +1,7 @@
 const transporter = require("./transporter");
 const config = require("../config/config");
 const otpTemplate = require("./templates/otp.template");
+const logger = require("../logger/logger")
 
 
 async function sendOtp(email, otp) {
@@ -14,7 +15,7 @@ async function sendOtp(email, otp) {
     html:template.html,
   });
 
-  console.log(`OTP email sent to ${email}`);
+  logger.info(`OTP email sent to ${email}`);
 }
 
 

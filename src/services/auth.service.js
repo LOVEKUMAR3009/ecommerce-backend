@@ -8,16 +8,25 @@ const userRepository = require("../repositories/user.repository");
 const emailOtpRepository = require("../repositories/emailotp.repository");
 const emailQueue = require("../queues/email.queue");
 
+const logger = require("../logger/logger");
+
 
 const SALT_ROUNDS = 10;
 
 async function register(userData) {
   const { name, email, password } = userData;
+  logger.info({ email }, "User registration requested");
 
   // Check if user already exists
   const existingUser = await userRepository.findByEmail(email);
 
   if (existingUser) {
+        logger.warn(
+          {
+            email,
+          },
+          "Registration failed: email already exists",
+        );
         return false; 
   }
 
@@ -28,6 +37,12 @@ async function register(userData) {
   const data = optService.generateOtp();
   const otp = data.otp;
   const expires_at = data.expiresAt;
+  logger.info(
+    {
+      email,
+    },
+    "Registration OTP generated",
+  );
   // Save user
   const user = await emailOtpRepository.create({
     name,
@@ -36,7 +51,7 @@ async function register(userData) {
     otp,
     expires_at,
   });
-  await emailQueue.add(
+  const job = await emailQueue.add(
     "send-otp",
     { email, otp },
     {
@@ -49,7 +64,14 @@ async function register(userData) {
       removeOnFail: false,
     },
   );
-  
+
+  logger.info(
+    {
+      email,
+      jobId: job.id,
+    },
+    "OTP email queued"
+  );
   return user;
 }
 
@@ -60,14 +82,14 @@ async function login(credentials) {
   const user = await userRepository.findByEmail(email);
 
   if (!user) {
-    throw new Error("Invalid email or password");
+    throw new ApiError(401, "Invalid or expired OTP");
   }
 
   // Compare password
   const isPasswordValid = await bcrypt.compare(password, user.password);
 
   if (!isPasswordValid) {
-    throw new Error("Invalid email or password");
+    throw new ApiError(401, "Invalid or expired OTP");
   }
 
   // Generate JWT
@@ -89,7 +111,7 @@ async function profile(userId) {
   const user = await userRepository.findById(userId);
 
   if (!user) {
-    throw new Error("User not found");
+    throw new ApiError(401, "Invalid or expired OTP");
   }
 
   return user;
@@ -101,11 +123,23 @@ async function verifyOtp(data) {
   // 1. Find pending OTP
   const otpRecord = await emailOtpRepository.findByEmail(email);
   if (!otpRecord) {
+    logger.warn(
+      {
+        email,
+      },
+      "OTP verification failed: record not found",
+    );
     throw new ApiError(400, "Invalid or expired OTP");
   }
 
   // 2. Check expiry
   if (new Date() > otpRecord.expires_at) {
+    logger.warn(
+      {
+        email,
+      },
+      "OTP verification failed: OTP expired",
+    );
     await emailOtpRepository.deleteByEmail(email);
 
     throw new ApiError(400, "Invalid or expired OTP");
@@ -113,6 +147,12 @@ async function verifyOtp(data) {
 
   // 3. Verify OTP
   if (otpRecord.otp !== otp) {
+    logger.warn(
+      {
+        email,
+      },
+      "OTP verification failed: invalid OTP",
+    );
     throw new ApiError(400, "Invalid or expired OTP");
   }
 
@@ -122,7 +162,7 @@ async function verifyOtp(data) {
   try {
     await client.query("BEGIN");
 
-    await userRepository.create(
+    const user = await userRepository.create(
       {
         name: otpRecord.name,
         email: otpRecord.email,
@@ -134,7 +174,13 @@ async function verifyOtp(data) {
     await emailOtpRepository.deleteByEmail(email, client);
 
     await client.query("COMMIT");
-
+    logger.info(
+      {
+        userId: user.id,
+        email,
+      },
+      "User registration completed",
+    );
     return {
       message: "Registration successful",
     };

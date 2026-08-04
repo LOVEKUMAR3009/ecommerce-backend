@@ -47,6 +47,7 @@ async function verifyOtp(req, res, next) {
     next(err);
   }
 }
+
 module.exports = {
   register,
   login,

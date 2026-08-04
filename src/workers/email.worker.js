@@ -1,6 +1,8 @@
 const { Worker } = require("bullmq");
 const connection = require("../config/bullmq");
 const mailService = require("../mail/mail.service");
+const logger = require("../logger/logger");
+
 function startEmailWorker() {
   const worker = new Worker(
     "email",
@@ -20,19 +22,38 @@ function startEmailWorker() {
   );
 
   worker.on("completed", (job) => {
-    console.log(`Job ${job.id} completed`);
+    logger.info(
+      {
+        jobId: job.id,
+        jobName: job.name,
+        queue: job.queueName,
+      },
+      "Job completed",
+    );
   });
 
   worker.on("failed", (job, err) => {
-    console.error(`Job ${job?.id} failed:`, err.message);
+    logger.error(
+      {
+        err,
+        jobId: job?.id,
+        jobName: job?.name,
+        queue: job?.queueName,
+      },
+      "Job failed",
+    );
   });
 
   worker.on("error", (err) => {
-    console.error("Worker error:", err);
+    logger.error(
+      {
+        err,
+      },
+      "Email worker error",
+    );
   });
 
-  return worker
+  return worker;
 }
-
 
 module.exports = startEmailWorker;

@@ -1,5 +1,6 @@
 const nodemailer = require("nodemailer");
 const config = require("../config/config");
+const logger = require("../logger/logger")
 
 const transporter = nodemailer.createTransport({
   host: config.smtp.host,
@@ -14,7 +15,7 @@ const transporter = nodemailer.createTransport({
 
 transporter
   .verify()
-  .then(() => console.log("SMTP server is ready"))
-  .catch((err) => console.error("SMTP error:", err));
+  .then(() => logger.info("SMTP server is ready"))
+  .catch((err) => logger.error(err,"SMTP server error"));
 
 module.exports = transporter;

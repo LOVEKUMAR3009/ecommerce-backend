@@ -1,10 +1,16 @@
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
+
 const routes = require("./routes");
 const errorHandler = require("./middlewares/error.middleware");
+const requestLogger = require("./middlewares/requestLogger");
+
 
 const app = express();
+
+// Request Logger
+app.use(requestLogger);
 
 // Security
 app.use(helmet());
@@ -14,16 +20,16 @@ app.use(cors());
 
 // Parse JSON
 app.use(express.json());
-app.use("/api/v1", routes);
 
 // Routes
+app.use("/api/v1", routes);
+
+// Health
 app.get("/health", (req, res) => {
-  res.json({
-    status: "OK",
-  });
+  res.json({ status: "OK" });
 });
 
-// 404 Handler
+// 404
 app.use((req, res) => {
   res.status(404).json({
     message: "Route not found",
@@ -31,4 +37,5 @@ app.use((req, res) => {
 });
 
 app.use(errorHandler);
+
 module.exports = app;
