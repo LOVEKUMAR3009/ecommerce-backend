@@ -1,0 +1,146 @@
+Domain	        Tables
+Authentication	users, email_otps, refresh_tokens
+Authorization	roles, permissions, user_roles (optional)
+Catalog	        categories, products, product_images
+Inventory       inventory, inventory_transactions
+Shopping	    carts, cart_items
+Orders	        orders, order_items
+Payments	    payments, payment_transactions
+Addresses	    addresses
+Reviews	        reviews
+Wishlist	    wishlists, wishlist_items
+Coupons	        coupons, coupon_usages
+Audit	        audit_logs
+
+
+
+
+
+
+
+
+
+
+
+
+                                 Users
+                                   │
+            ┌───────────────┬──────┴───────────────┬──────────────┐
+            │               │                      │              │
+            ▼               ▼                      ▼              ▼
+      Refresh Tokens   User Roles             Addresses      Wishlists
+            │               │                      │              │
+            │               ▼                      │              ▼
+            │             Roles                    │        Wishlist Items
+            │               │                      │              │
+            │               ▼                      │              ▼
+            │         Role Permissions            │          Products
+            │               │                      │
+            │               ▼                      │
+            │          Permissions                │
+            │
+            ▼
+         Orders
+            │
+      ┌─────┴────────────┐
+      ▼                  ▼
+ Order Items         Payments
+      │                  │
+      │                  ▼
+      │        Payment Transactions
+      │
+      ▼
+   Products
+      │
+ ┌────┴─────────────┐
+ ▼                  ▼
+Categories      Product Images
+      │
+      ▼
+ Inventory
+      │
+      ▼
+Inventory Transactions
+
+
+Users
+ │
+ ▼
+Carts
+ │
+ ▼
+Cart Items
+ │
+ ▼
+Products
+
+Orders
+ │
+ ▼
+Coupon Usages
+ │
+ ▼
+Coupons
+
+Users
+ │
+ ▼
+Reviews
+ │
+ ▼
+Products
+
+Audit Logs
+ │
+ ├── user_id
+ ├── entity_type
+ └── entity_id
+
+
+
+ | Relationship                       | Cardinality                                        |
+| ---------------------------------- | -------------------------------------------------- |
+| User → Refresh Tokens              | 1 : N                                              |
+| User → Addresses                   | 1 : N                                              |
+| User → Orders                      | 1 : N                                              |
+| User → Reviews                     | 1 : N                                              |
+| User → Cart                        | 1 : 1 (active cart)                                |
+| User → Wishlist                    | 1 : 1 (or 1 : N if you support multiple wishlists) |
+| User ↔ Role                        | N : N                                              |
+| Role ↔ Permission                  | N : N                                              |
+| Category → Product                 | 1 : N                                              |
+| Product → Product Images           | 1 : N                                              |
+| Product → Inventory                | 1 : 1                                              |
+| Inventory → Inventory Transactions | 1 : N                                              |
+| Cart → Cart Items                  | 1 : N                                              |
+| Product → Cart Items               | 1 : N                                              |
+| Order → Order Items                | 1 : N                                              |
+| Product → Order Items              | 1 : N                                              |
+| Order → Payment                    | 1 : 1                                              |
+| Payment → Payment Transactions     | 1 : N                                              |
+| Coupon → Coupon Usages             | 1 : N                                              |
+| User → Coupon Usages               | 1 : N                                              |
+| Order → Coupon Usages              | 1 : 1 (if one coupon per order)                    |
+| Product → Reviews                  | 1 : N                                              |
+
+
+starting
+products
+
+categories
+
+inventory
+
+carts
+
+cart_items
+
+orders
+
+order_items
+
+These are called foreign key referential actions. They define what PostgreSQL should do to child rows when the referenced parent row is updated or deleted.
+
+restrict child exist
+cascase delete child
+set null set parent to null 

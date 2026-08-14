@@ -1,7 +1,7 @@
 const app = require("./app");
 const database = require("./config/db");
 const config = require("./config/config");
-const startEmailWorker = require("./workers/email.worker");
+const {startEmailWorker} = require("./workers");
 const logger = require("./logger/logger");
 
 const PORT = config.port;

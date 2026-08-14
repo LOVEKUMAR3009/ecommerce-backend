@@ -1,5 +1,6 @@
 const { Pool } = require("pg");
 const config = require("./config");
+const translateDatabaseError = require("../errors/translators/database")
 
 const pool = new Pool({
   host: config.database.host,
@@ -15,7 +16,11 @@ async function connect() {
 }
 
 async function query(text, params) {
-  return pool.query(text, params);
+  try {
+    return await pool.query(text, params);
+  } catch (error) {
+    throw translateDatabaseError(error);
+  }
 }
 
 module.exports = {

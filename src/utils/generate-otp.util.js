@@ -13,6 +13,4 @@ function generateOtp() {
    };
 }
 
-module.exports = {
-  generateOtp,
-};
+module.exports = generateOtp;

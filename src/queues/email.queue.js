@@ -1,5 +1,3 @@
-// src/queues/email.queue.js
-
 const { Queue } = require("bullmq");
 const connection = require("../config/bullmq");
 

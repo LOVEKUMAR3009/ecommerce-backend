@@ -1,17 +1,26 @@
 const express = require("express");
-const authController = require("../controllers/auth.controller");
-const authMiddleware = require("../middlewares/auth.middleware");
+const {register,login,profile,logout,verifyOtp,refresh,forgotPassword,resetPassword} = require("../controllers/auth.controller");
+const {authLimiter,authenticate} = require("../middlewares");
 const router = express.Router();
-const validate = require("../validators/validate");
-const { authLimiter } = require("../middlewares/limiters");
-const {registerSchema,loginSchema,verifyOtpSchema} = require("../validators/auth.schema");
+const {
+  registerSchema,
+  loginSchema,
+  resetPasswordSchema,
+  forgotPasswordSchema,
+  verifyOtpSchema,
+  validate,
+} = require("../validators");
 
 
-router.post("/register",authLimiter,validate(registerSchema),authController.register);
-router.post("/login",authLimiter, validate(loginSchema), authController.login);
-router.get("/profile",authMiddleware.authenticate, authController.profile);
-router.post("/logout", authMiddleware.authenticate, authController.logout);
-router.post("/register/verify-otp",authLimiter, validate(verifyOtpSchema),authController.verifyOtp)
+router.post("/register",authLimiter,validate(registerSchema),register,
+);
+router.post("/login",authLimiter, validate(loginSchema),login);
+router.post("/refresh", authLimiter, refresh);
+router.post("/register/verify-otp",authLimiter, validate(verifyOtpSchema),verifyOtp);
+router.get("/profile",authenticate, profile);
+router.post("/logout",authenticate, logout);
+router.post("/forget-password", validate(forgotPasswordSchema), forgotPassword);
+router.post("/reset-password", validate(resetPasswordSchema), resetPassword);
 
 module.exports = router;
   

@@ -12,15 +12,22 @@ module.exports = {
   },
 
   jwt: {
-    secret: process.env.JWT_SECRET,
-    expiresIn: process.env.JWT_EXPIRY,
-  },
+    accessSecret: process.env.JWT_ACCESS_SECRET,
+    refreshSecret: process.env.JWT_REFRESH_SECRET,
 
+    accessExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN,
+    refreshExpiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN,
+  },
+  passwordReset:{
+    expiryMinutes  = process.env.PASSWORD_RESET_EXPIRES_IN_MINUTES
+  },
   otp: {
     expiryMinutes: Number(process.env.OTP_EXPIRY_MINUTES) || 5,
     length: Number(process.env.OTP_LENGTH) || 6,
   },
-
+  frontend:{
+    url : process.env.FRONTEND_URL
+  },
   smtp: {
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT),

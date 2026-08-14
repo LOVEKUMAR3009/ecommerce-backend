@@ -1,12 +1,13 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const optService = require("../utils/otp")
+const { generateOtp ,generateAccessToken,generateRefreshToken,hashToken ,generateRandomToken} = require("../utils");
 const { pool } = require("../config/db");
-const ApiError = require("../utils/apiError");
+const {ConflictError, UnauthorizedError, NotFoundError, BadRequestError} = require("../errors");
 
 const userRepository = require("../repositories/user.repository");
+const passwordResetRepository = require("../repositories/password-reset.repository");
 const emailOtpRepository = require("../repositories/emailotp.repository");
-const emailQueue = require("../queues/email.queue");
+const {emailQueue} = require("../queues");
 
 const logger = require("../logger/logger");
 
@@ -27,7 +28,7 @@ async function register(userData) {
           },
           "Registration failed: email already exists",
         );
-        return false; 
+        throw ConflictError("User Already Exist");
   }
 
   // Hash password
@@ -82,36 +83,39 @@ async function login(credentials) {
   const user = await userRepository.findByEmail(email);
 
   if (!user) {
-    throw new ApiError(401, "Invalid or expired OTP");
+    throw new UnauthorizedError("Invalid email or password")
   }
 
   // Compare password
-  const isPasswordValid = await bcrypt.compare(password, user.password);
+  const isPasswordValid = await bcrypt.compare(password, user.password_hash);
 
   if (!isPasswordValid) {
-    throw new ApiError(401, "Invalid or expired OTP");
+    throw new UnauthorizedError("Invalid email or password");
   }
 
-  // Generate JWT
-  const token = jwt.sign(
-    {
-      id: user.id,
-      email: user.email,
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: "1h",
-    },
-  );
+  const accessToken = generateAccessToken(user);
 
-  return token;
+  const refreshToken = generateRefreshToken(user);
+
+  const tokenHash = hashToken(refreshToken);
+
+
+  await refreshTokenRepository.create({
+    userId: user.id,
+    tokenHash,
+  });
+
+  return {
+    accessToken,
+    refreshToken,
+  };
 }
 
 async function profile(userId) {
   const user = await userRepository.findById(userId);
 
   if (!user) {
-    throw new ApiError(401, "Invalid or expired OTP");
+    throw new NotFoundError("User Not found");
   }
 
   return user;
@@ -129,7 +133,7 @@ async function verifyOtp(data) {
       },
       "OTP verification failed: record not found",
     );
-    throw new ApiError(400, "Invalid or expired OTP");
+    throw new BadRequestError("Invalid OTP or expired")
   }
 
   // 2. Check expiry
@@ -142,7 +146,7 @@ async function verifyOtp(data) {
     );
     await emailOtpRepository.deleteByEmail(email);
 
-    throw new ApiError(400, "Invalid or expired OTP");
+    throw new BadRequestError("Invalid or expired OTP");
   }
 
   // 3. Verify OTP
@@ -153,7 +157,7 @@ async function verifyOtp(data) {
       },
       "OTP verification failed: invalid OTP",
     );
-    throw new ApiError(400, "Invalid or expired OTP");
+    throw new BadRequestError("Invalid or expired OTP");
   }
 
   // 4. Create user
@@ -166,7 +170,7 @@ async function verifyOtp(data) {
       {
         name: otpRecord.name,
         email: otpRecord.email,
-        password: otpRecord.password,
+        password_hash: otpRecord.password_hash,
       },
       client,
     );
@@ -192,9 +196,188 @@ async function verifyOtp(data) {
   }
 }
 
+async function refresh(refreshToken) {
+  if (!refreshToken) {
+    throw new UnauthorizedError("Refresh token is required");
+  }
+
+  let payload;
+
+  try {
+    payload = jwt.verify(
+      refreshToken,
+      config.jwt.refreshSecret
+    );
+  } catch (error) {
+    throw new UnauthorizedError("Invalid or expired refresh token");
+  }
+
+  if (payload.type !== "refresh") {
+    throw new UnauthorizedError("Invalid refresh token");
+  }
+
+  const tokenHash = hashToken(refreshToken);
+
+  const storedToken =
+    await refreshTokenRepository.findByTokenHash(tokenHash);
+
+  if (!storedToken || storedToken.revoked_at) {
+    throw new UnauthorizedError("Invalid refresh token");
+  }
+
+  // Generate new tokens
+  const accessToken = generateAccessToken({
+    id: payload.sub,
+  });
+
+  const {
+    token: newRefreshToken,
+    expiresAt,
+  } = generateRefreshToken(payload.sub);
+
+  const newTokenHash = hashToken(newRefreshToken);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await refreshTokenRepository.revoke(storedToken.id,client);
+
+    await refreshTokenRepository.create({
+      userId: payload.sub,
+      tokenHash: newTokenHash,
+      expiresAt: expiresAt,
+    },client);
+    await client.query("COMMIT");
+  } catch (err) {
+     try {
+       await client.query("ROLLBACK");
+     } catch (rollbackError) {
+       logger.error(
+         { err: rollbackError },
+         "Failed to rollback refresh token transaction",
+       );
+     }
+     logger.error({ err: error }, "Refresh token rotation failed");
+
+     throw new ServiceUnavailableError(
+       "Authentication service is temporarily unavailable",
+     );
+
+  } finally {
+    client.release();
+  }
+  return {
+    accessToken,
+    refreshToken: newRefreshToken,
+  };
+}
+
+// Logout
+async function logout(refreshToken) {
+  if (!refreshToken) {
+    throw new UnauthorizedError("Refresh token is required");
+  }
+  const tokenHash = hashToken(refreshToken);
+
+  const storedToken =
+    await refreshTokenRepository.findByTokenHash(tokenHash);
+
+  if (!storedToken) {
+    return;
+  }
+  await refreshTokenRepository.revoke(storedToken.id);
+}
+
+async function forgotPassword(email) {
+  const user = await userRepository.findByEmail(email);
+
+  if (!user) {
+    return;
+  }
+
+  const token = generateRandomToken();
+  const tokenHash = hashToken(token);
+
+  const expiresAt = new Date(
+    Date.now() + config.passwordReset.expiryMinutes * 60 * 1000,
+  );
+  await passwordResetRepository.create({
+    userId: user.id,
+    tokenHash,
+    expiresAt,
+  });
+
+  await emailQueue.add("send-password-reset", {
+    email: user.email,
+    token,
+  });
+}
+
+
+async function resetPassword(token, password) {
+  if (!token) {
+    throw new UnauthorizedError("Invalid or expired reset token");
+  }
+
+  const tokenHash = hashToken(token);
+
+  const resetToken = await passwordResetRepository.findByTokenHash(tokenHash);
+
+  if (!resetToken) {
+    throw new UnauthorizedError("Invalid or expired reset token");
+  }
+
+  if (resetToken.used_at) {
+    throw new UnauthorizedError("Invalid or expired reset token");
+  }
+
+  if (new Date(resetToken.expires_at) <= new Date()) {
+    throw new UnauthorizedError("Invalid or expired reset token");
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    await userRepository.updatePassword(
+      resetToken.user_id,
+      passwordHash,
+      client,
+    );
+
+    await passwordResetRepository.markUsed(resetToken.id, client);
+
+    await client.query("COMMIT");
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      logger.error(
+        { err: rollbackError },
+        "Failed to rollback password reset transaction",
+      );
+    }
+
+    logger.error({ err: error }, "Password reset failed");
+
+    throw new ServiceUnavailableError(
+      "Password reset service is temporarily unavailable",
+    );
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   register,
   login,
   profile,
   verifyOtp,
+  refresh,
+  logout,
+  resetPassword,
+  forgotPassword
 };

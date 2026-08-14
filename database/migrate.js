@@ -3,12 +3,13 @@ const path = require("path");
 const { Pool } = require("pg");
 const config = require("../src/config/config")
 const logger = require("../src/logger/logger");
+const { log } = require("console");
 
 
 const pool = new Pool({
   host: config.database.host,
   port: config.database.port,
-  database: config.database.database,
+  database: config.database.name,
   user: config.database.user,
   password: config.database.password,
 });
@@ -22,9 +23,9 @@ async function runMigrations() {
     // Create migrations table if it doesn't exist
     await client.query(`
             CREATE TABLE IF NOT EXISTS migrations (
-                id SERIAL PRIMARY KEY,
+                id BIGSERIAL PRIMARY KEY,
                 name VARCHAR(255) UNIQUE NOT NULL,
-                executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                executed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
         `);
 
@@ -37,10 +38,9 @@ async function runMigrations() {
 
     for (const file of files) {
       const { rows } = await client.query(
-        "SELECT 1 FROM migrations WHERE name = $1",
+        "SELECT name FROM migrations WHERE name = $1",
         [file],
-      );
-
+      ); 
       if (rows.length > 0) {
         logger.info(
           {
@@ -81,7 +81,7 @@ async function runMigrations() {
 
      logger.error(
        {
-         err,
+         error,
        },
        "Migration failed",
      );

@@ -3,7 +3,7 @@ const db = require("../config/db");
 
 async function create(user, client = db) {
   const query = `
-        INSERT INTO email_otps (name, email, password,otp,expires_at)
+        INSERT INTO email_otps (name, email, password_hash,otp,expires_at)
         VALUES ($1, $2, $3, $4, $5)
         RETURNING id, name, email, created_at;
     `;

@@ -12,6 +12,10 @@ function startEmailWorker() {
           await mailService.sendOtp(job.data.email, job.data.otp);
           break;
 
+        case "send-password-reset":
+          await mailService.sendPasswordReset(job.data.email, job.data.otp);
+          break;
+
         default:
           throw new Error(`Unknown job: ${job.name}`);
       }

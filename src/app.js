@@ -1,11 +1,12 @@
 const express = require("express");
 const helmet = require("helmet");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
+
+
 
 const routes = require("./routes");
-const errorHandler = require("./middlewares/error.middleware");
-const requestLogger = require("./middlewares/requestLogger");
-
+const {errorHandler,requestLogger} = require("./middlewares");
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.use(cors());
 // Parse JSON
 app.use(express.json());
 
+app.use(cookieParser());
 // Routes
 app.use("/api/v1", routes);
 
