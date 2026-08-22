@@ -57,15 +57,18 @@ The project follows a layered architecture (**Controller → Service → Reposit
 src/
 ├── config/
 ├── controllers/
-├── middlewares/
-├── repositories/
-├── services/
-├── routes/
-├── validators/
-├── workers/
-├── queues/
+├── db/
+├── errors/
 ├── logger/
 ├── mail/
+├── middlewares/
+├── queues/
+├── repositories/
+├── routes/
+├── scripts/
+├── services/
+├── utils/
+├── validators/
 └── utils/
 
 database/
@@ -134,7 +137,7 @@ Application
 # Installation
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/LOVEKUMAR3009/ecommerce-backend
 
 cd ecommerce-backend
 
@@ -150,30 +153,38 @@ Create a `.env` file.
 ```env
 PORT=3000
 
-NODE_ENV=development
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=abcd
+DB_USER=abcd
+DB_PASSWORD=abcd
 
-DB_HOST=
-DB_PORT=
-DB_NAME=
-DB_USER=
-DB_PASSWORD=
+FRONTEND_URL =http://localhost:5173
+JWT_ACCESS_SECRET=secretkey
+JWT_REFRESH_SECRET=secretkey
+ACCESS_TOKEN_EXPIRES_IN=15m
+REFRESH_TOKEN_EXPIRES_IN=7d
+REFRESH_TOKEN_MAX_AGE =604800000
 
-JWT_SECRET=
-JWT_EXPIRY=
+PASSWORD_RESET_EXPIRES_IN_MINUTES=15
 
-OTP_EXPIRY_MINUTES=
-OTP_LENGTH=
+OTP_EXPIRY_MINUTES=5
+OTP_LENGTH = 6
 
-REDIS_HOST=
-REDIS_PORT=
+REDIS_HOST=localhost
+REDIS_PORT=6379
 
-SMTP_HOST=
-SMTP_PORT=
-SMTP_USER=
-SMTP_PASSWORD=
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=abcd.com
+SMTP_PASS=
 SMTP_FROM=
 
-LOG_LEVEL=info
+LOG_LEVEL= info
+
+SALT_ROUNDS = 10
+NODE_ENV = development
+
 ```
 
 ---
@@ -185,6 +196,7 @@ LOG_LEVEL=info
 | `npm run dev` | Start development server using nodemon |
 | `npm start` | Start production server |
 | `npm run migrate` | Execute database migrations |
+| `npm run create-admin` | create the admin  |
 
 ---
 
@@ -194,6 +206,11 @@ Run database migrations.
 
 ```bash
 npm run migrate
+```
+Create Admin .
+
+```bash
+npm run create-admin
 ```
 
 Start the development server.
@@ -219,8 +236,11 @@ npm start
 | POST | `/api/v1/auth/register` | Register a new user |
 | POST | `/api/v1/auth/register/verify-otp` | Verify registration OTP |
 | POST | `/api/v1/auth/login` | Login user |
-| GET | `/api/v1/auth/profile` | Get authenticated user profile |
+| GET  | `/api/v1/auth/profile` | Get authenticated user profile |
 | POST | `/api/v1/auth/logout` | Logout user |
+| POST | `/api/v1/auth/forget-password` | Password Forget |
+| POST | `/api/v1/auth/reset-password` | Password Reset |
+
 
 ---
 
@@ -302,13 +322,7 @@ Future usage:
 
 # Future Enhancements
 
-- Refresh Token Authentication
-- Password Reset
-- Product Module
-- Category Module
-- Shopping Cart
 - Orders
-- Inventory Management
 - Product Caching
 - Payment Integration
 - Swagger / OpenAPI Documentation
