@@ -1,3 +1,4 @@
+const config = require("../config/config");
 const authService = require("../services/auth.service");
 
 async function register(req, res, next) {
@@ -13,10 +14,17 @@ async function register(req, res, next) {
 
 async function login(req, res, next) {
   try {
-    const token = await authService.login(req.body);
-
+    const result = await authService.login(req.body);
+    res.cookie("refreshToken", result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: config.jwt.refreshMaxAge,
+      path: "/refresh",
+    });
+    const {accessToken} = result;
     res.status(200).json({
-      token,
+      accessToken
     });
   } catch (error) {
     next(error);
@@ -54,7 +62,8 @@ async function refresh(req, res, next) {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: config.jwt.refreshMaxAge,
+      path: "/refresh",
     });
 
     res.status(200).json({
@@ -79,85 +88,6 @@ async function logout(req, res, next) {
   res.clearCookie("refreshToken");
 
   return res.status(204).send();
-}
-
-async function resetPassword(token, password) {
-  if (!token) {
-    throw new UnauthorizedError(
-      "Invalid or expired reset token"
-    );
-  }
-
-  const tokenHash = hashToken(token);
-
-  const resetToken =
-    await passwordResetRepository.findByTokenHash(
-      tokenHash
-    );
-
-  if (!resetToken) {
-    throw new UnauthorizedError(
-      "Invalid or expired reset token"
-    );
-  }
-
-  if (resetToken.used_at) {
-    throw new UnauthorizedError(
-      "Invalid or expired reset token"
-    );
-  }
-
-  if (
-    new Date(resetToken.expires_at) <= new Date()
-  ) {
-    throw new UnauthorizedError(
-      "Invalid or expired reset token"
-    );
-  }
-
-  const passwordHash = await bcrypt.hash(
-    password,
-    12
-  );
-
-  const client = await pool.connect();
-
-  try {
-    await client.query("BEGIN");
-
-    await userRepository.updatePassword(
-      resetToken.user_id,
-      passwordHash,
-      client
-    );
-
-    await passwordResetRepository.markUsed(
-      resetToken.id,
-      client
-    );
-
-    await client.query("COMMIT");
-  } catch (error) {
-    try {
-      await client.query("ROLLBACK");
-    } catch (rollbackError) {
-      logger.error(
-        { err: rollbackError },
-        "Failed to rollback password reset transaction"
-      );
-    }
-
-    logger.error(
-      { err: error },
-      "Password reset failed"
-    );
-
-    throw new ServiceUnavailableError(
-      "Password reset service is temporarily unavailable"
-    );
-  } finally {
-    client.release();
-  }
 }
 
 async function forgotPassword(req, res, next) {

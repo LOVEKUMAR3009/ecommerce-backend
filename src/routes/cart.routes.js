@@ -1,41 +1,36 @@
 const express = require("express");
 
-const {
-  getById,
-  create,
-  remove,
-  update,
-  list,
-} = require("../controllers/category.controller");
-const { authenticate } = require("../middlewares");
-
-const {
-  resourceIdSchema,
-  listProductsSchema,
-  createProductSchema,
-  updateProductSchema,
-  listCategorySchema,
-  createCategorySchema,
-  updateCategorySchema,
-  validate,
-} = require("../validators");
-
+const { authenticate, authorize } = require("../middlewares");
+const {getCart, addItem,updateItem,removeItem,clearCart} = require("../controllers/cart.controller")
+const { cartItemParamsSchema ,updateCartItemSchema,addCartItemSchema,validate} = require("../validators")
 const router = express.Router();
+router.use(authenticate)
 
-router.get("/", validate(listCategorySchema, "query"), list);
+router.get("/", authorize("cart:read"), getCart);
 
-router.get("/:id", validate(resourceIdSchema, "params"), getById);
-
-router.use(authenticate);
-router.post("/", validate(createCategorySchema), create);
-
-router.put(
-  "/:id",
-  validate(resourceIdSchema, "params"),
-  validate(updateCategorySchema),
-  update,
+router.post(
+  "/items",
+  authorize("cart:write"),
+  validate(addCartItemSchema, "body"),
+  addItem,
 );
 
-router.delete("/:id", validate(resourceIdSchema, "params"), remove);
+router.patch(
+  "/items/:productId",
+  authorize("cart:item:update"),
+  validate(cartItemParamsSchema, "params"),
+  validate(updateCartItemSchema, "body"),
+  updateItem,
+);
+
+router.delete(
+  "/items/:productId",
+  authorize("cart:item:delete"),
+  validate(cartItemParamsSchema, "params"),
+  removeItem,
+);
+
+router.delete("/",authorize("cart:clear"), clearCart);
 
 module.exports = router;
+

@@ -21,15 +21,16 @@ app.use(cors());
 
 // Parse JSON
 app.use(express.json());
-
 app.use(cookieParser());
-// Routes
-app.use("/api/v1", routes);
 
 // Health
 app.get("/health", (req, res) => {
   res.json({ status: "OK" });
 });
+
+// Routes
+app.use("/api/v1", routes);
+
 
 // 404
 app.use((req, res) => {

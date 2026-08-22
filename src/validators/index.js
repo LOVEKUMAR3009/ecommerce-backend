@@ -21,8 +21,10 @@ const {
   updateProductSchema
 } = require("./product.schema")
 
+const { cartItemParamsSchema, addCartItemSchema, updateCartItemSchema } = require("./cart.schema");
 
-const validate = require("./validate")
+const { getInventorySchema,updateInventorySchema,createInventorySchema } = require("./inventory.schema");
+const validate = require("./validate");
 
 module.exports = {
   baseListSchema,
@@ -30,7 +32,7 @@ module.exports = {
 
   forgotPasswordSchema,
   resetPasswordSchema,
-  
+
   registerSchema,
   loginSchema,
   verifyOtpSchema,
@@ -43,6 +45,14 @@ module.exports = {
   listCategorySchema,
   updateCategorySchema,
   createCategorySchema,
+
+  cartItemParamsSchema,
+  updateCartItemSchema,
+  addCartItemSchema,
+
+  getInventorySchema,
+  createInventorySchema,
+  updateInventorySchema,
 
   validate,
 };

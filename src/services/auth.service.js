@@ -2,17 +2,20 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { generateOtp ,generateAccessToken,generateRefreshToken,hashToken ,generateRandomToken} = require("../utils");
 const { pool } = require("../config/db");
+const config = require("../config/config")
 const {ConflictError, UnauthorizedError, NotFoundError, BadRequestError} = require("../errors");
 
 const userRepository = require("../repositories/user.repository");
 const passwordResetRepository = require("../repositories/password-reset.repository");
 const emailOtpRepository = require("../repositories/emailotp.repository");
+const refreshTokenRepository = require("../repositories/refresh_token.repository")
+const roleRepository = require("../repositories/role.repository")
 const {emailQueue} = require("../queues");
 
 const logger = require("../logger/logger");
 
 
-const SALT_ROUNDS = 10;
+const SALT_ROUNDS  = config.salt_rounds;
 
 async function register(userData) {
   const { name, email, password } = userData;
@@ -95,14 +98,14 @@ async function login(credentials) {
 
   const accessToken = generateAccessToken(user);
 
-  const refreshToken = generateRefreshToken(user);
+  const { token: refreshToken,expiresAt } = generateRefreshToken(user);
 
   const tokenHash = hashToken(refreshToken);
-
 
   await refreshTokenRepository.create({
     userId: user.id,
     tokenHash,
+    expiresAt
   });
 
   return {
@@ -175,6 +178,13 @@ async function verifyOtp(data) {
       client,
     );
 
+    const customerRole = await roleRepository.findByName("CUSTOMER", client);
+
+    if (!customerRole) {
+      throw new NotFoundError("CUSTOMER role is not found");
+    }
+
+    await userRoleRepository.assignRole(user.id, customerRole.id, client);
     await emailOtpRepository.deleteByEmail(email, client);
 
     await client.query("COMMIT");
@@ -189,7 +199,15 @@ async function verifyOtp(data) {
       message: "Registration successful",
     };
   } catch (err) {
-    await client.query("ROLLBACK");
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      logger.error(
+        { rollbackError },
+        "Failed to rollback registration transaction",
+      );
+    }
+
     throw err;
   } finally {
     client.release();
@@ -318,11 +336,9 @@ async function resetPassword(token, password) {
   if (!token) {
     throw new UnauthorizedError("Invalid or expired reset token");
   }
-
   const tokenHash = hashToken(token);
 
   const resetToken = await passwordResetRepository.findByTokenHash(tokenHash);
-
   if (!resetToken) {
     throw new UnauthorizedError("Invalid or expired reset token");
   }

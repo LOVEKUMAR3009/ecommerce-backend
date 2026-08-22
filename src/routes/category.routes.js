@@ -7,13 +7,10 @@ const {
   update,
   list,
 } = require("../controllers/category.controller");
-const { authenticate } = require("../middlewares");
+const { authenticate ,authorize} = require("../middlewares");
 
 const {
   resourceIdSchema,
-  listProductsSchema,
-  createProductSchema,
-  updateProductSchema,
   listCategorySchema,
   createCategorySchema,
   updateCategorySchema,
@@ -27,15 +24,26 @@ router.get("/", validate(listCategorySchema, "query"), list);
 router.get("/:id", validate(resourceIdSchema, "params"), getById);
 
 router.use(authenticate);
-router.post("/", validate(createCategorySchema), create);
+router.post(
+  "/",
+  authorize("category:create"),
+  validate(createCategorySchema),
+  create,
+);
 
 router.put(
   "/:id",
+  authorize("category:update"),
   validate(resourceIdSchema, "params"),
   validate(updateCategorySchema),
   update,
 );
 
-router.delete("/:id", validate(resourceIdSchema, "params"), remove);
+router.delete(
+  "/:id",
+  authorize("category:delete"),
+  validate(resourceIdSchema, "params"),
+  remove,
+);
 
 module.exports = router;

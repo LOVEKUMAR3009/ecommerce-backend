@@ -3,8 +3,8 @@ function passwordResetTemplate(resetUrl, expiryMinutes) {
     subject: "Reset your password",
     text: `Click the link below to reset your password. This link expires in ${expiryMinutes} minutes.
 
-Reset your password:
-${resetUrl}`,
+    Reset your password:
+    ${resetUrl}`,
 
     html: `
       <h2>Password Reset</h2>

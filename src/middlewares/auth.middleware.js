@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const config = require("../config/config");
 
 function authenticate(req, res, next) {
   try {
@@ -11,8 +12,8 @@ function authenticate(req, res, next) {
     
     const token = authHeader.split(" ")[1];
 
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = payload.id;
+    const payload = jwt.verify(token, config.jwt.accessSecret);
+    req.userId = payload.sub;
     next();
   } catch (err) {
     return res.status(401).json({

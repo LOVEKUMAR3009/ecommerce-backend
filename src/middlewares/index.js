@@ -1,5 +1,6 @@
 const authenticate = require("./auth.middleware");
 const errorHandler = require("./error.middleware");
+const authorize = require("./authorize.middleware")
 const {
   authLimiter,
   productLimiter,
@@ -9,6 +10,7 @@ const requestLogger = require("./requestLogger")
 
 module.exports = {
   authenticate,
+  authorize,
   authLimiter,
   productLimiter,
 

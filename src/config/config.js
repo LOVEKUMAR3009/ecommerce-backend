@@ -17,16 +17,17 @@ module.exports = {
 
     accessExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN,
     refreshExpiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN,
+    refreshMaxAge: Number(process.env.REFRESH_TOKEN_MAX_AGE),
   },
-  passwordReset:{
-    expiryMinutes  = process.env.PASSWORD_RESET_EXPIRES_IN_MINUTES
+  passwordReset: {
+    expiryMinutes: process.env.PASSWORD_RESET_EXPIRES_IN_MINUTES,
   },
   otp: {
     expiryMinutes: Number(process.env.OTP_EXPIRY_MINUTES) || 5,
     length: Number(process.env.OTP_LENGTH) || 6,
   },
-  frontend:{
-    url : process.env.FRONTEND_URL
+  frontend: {
+    url: process.env.FRONTEND_URL,
   },
   smtp: {
     host: process.env.SMTP_HOST,
@@ -48,6 +49,6 @@ module.exports = {
     directory: "logs",
     filename: "app.log",
   },
-
+  salt_rounds: Number(process.env.SALT_ROUNDS),
   enviroment: process.env.NODE_ENV,
 };

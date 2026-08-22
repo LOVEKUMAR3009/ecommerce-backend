@@ -13,7 +13,7 @@ function startEmailWorker() {
           break;
 
         case "send-password-reset":
-          await mailService.sendPasswordReset(job.data.email, job.data.otp);
+          await mailService.sendPasswordReset(job.data.email, job.data.token);
           break;
 
         default:

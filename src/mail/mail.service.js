@@ -1,7 +1,7 @@
 const transporter = require("./transporter");
 const config = require("../config/config");
 const otpTemplate = require("./templates/otp.template");
-const passwordResetTemplate = require("./templates/password-reset.template");
+const passwordResetTemplate = require("./templates/password.reset.template");
 
 const logger = require("../logger/logger")
 
